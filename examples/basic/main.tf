@@ -26,7 +26,7 @@ module "resource_group" {
 # only the listed addresses get through, and the deployer manages the secrets.
 module "key_vault" {
   # Outside this repository:
-  # source = "git::https://github.com/Think-Cube/terraform-azurerm-key-vault.git?ref=v1.0.0"
+  # source = "git::https://github.com/Think-Cube/terraform-azurerm-key-vault.git?ref=v1.0.1"
   source = "../.."
 
   name                = var.name

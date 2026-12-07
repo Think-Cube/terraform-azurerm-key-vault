@@ -26,7 +26,7 @@ module "resource_group" {
 # RBAC yet, such as teams without permission to create role assignments.
 module "key_vault" {
   # Outside this repository:
-  # source = "git::https://github.com/Think-Cube/terraform-azurerm-key-vault.git?ref=v1.0.0"
+  # source = "git::https://github.com/Think-Cube/terraform-azurerm-key-vault.git?ref=v1.0.1"
   source = "../.."
 
   name                = var.name

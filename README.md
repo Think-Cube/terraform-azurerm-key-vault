@@ -10,7 +10,7 @@ Terraform module for an Azure Key Vault, with RBAC or access policies, network r
 
 ```hcl
 module "key_vault" {
-  source = "git::https://github.com/Think-Cube/terraform-azurerm-key-vault.git?ref=v1.0.0"
+  source = "git::https://github.com/Think-Cube/terraform-azurerm-key-vault.git?ref=v1.0.1"
 
   name                = "kv-app-prod-weu"
   resource_group_name = "rg-app-prod-weu"

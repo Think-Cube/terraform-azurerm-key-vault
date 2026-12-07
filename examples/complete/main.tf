@@ -79,7 +79,7 @@ ephemeral "random_password" "database" {
 # certificate.
 module "key_vault" {
   # Outside this repository:
-  # source = "git::https://github.com/Think-Cube/terraform-azurerm-key-vault.git?ref=v1.0.0"
+  # source = "git::https://github.com/Think-Cube/terraform-azurerm-key-vault.git?ref=v1.0.1"
   source = "../.."
 
   name                = var.name
