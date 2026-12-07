@@ -48,6 +48,11 @@ output "private_endpoints" {
   }
 }
 
+output "certificate_issuer_ids" {
+  description = "IDs of the certificate issuers, by the keys of `certificate_issuers`."
+  value       = { for key, issuer in azurerm_key_vault_certificate_issuer.this : key => issuer.id }
+}
+
 output "access_policy_ids" {
   description = "IDs of the access policies, by the keys of `access_policies`."
   value       = { for key, policy in azurerm_key_vault_access_policy.this : key => policy.id }

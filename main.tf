@@ -67,10 +67,14 @@ resource "azurerm_role_assignment" "this" {
 resource "azurerm_key_vault_secret" "this" {
   for_each = var.secrets
 
-  name             = coalesce(each.value.name, each.key)
-  key_vault_id     = azurerm_key_vault.this.id
-  value_wo         = var.secret_values[each.key]
-  value_wo_version = each.value.value_version
+  name         = coalesce(each.value.name, each.key)
+  key_vault_id = azurerm_key_vault.this.id
+
+  # A value in secret_values_in_state is stored in the state; any other value is
+  # write-only. Only the keys decide which, so the values stay sensitive.
+  value            = lookup(var.secret_values_in_state, each.key, null)
+  value_wo         = contains(nonsensitive(keys(var.secret_values_in_state)), each.key) ? null : lookup(var.secret_values, each.key, null)
+  value_wo_version = contains(nonsensitive(keys(var.secret_values_in_state)), each.key) ? null : each.value.value_version
   content_type     = each.value.content_type
   expiration_date  = each.value.expiration_date
   not_before_date  = each.value.not_before_date
@@ -231,6 +235,33 @@ resource "azurerm_key_vault_certificate_contacts" "this" {
   ]
 }
 
+resource "azurerm_key_vault_certificate_issuer" "this" {
+  for_each = var.certificate_issuers
+
+  name          = coalesce(each.value.name, each.key)
+  key_vault_id  = azurerm_key_vault.this.id
+  provider_name = each.value.provider_name
+  org_id        = each.value.org_id
+  account_id    = each.value.account_id
+  password      = lookup(var.certificate_issuer_passwords, each.key, null)
+
+  dynamic "admin" {
+    for_each = each.value.admins
+
+    content {
+      email_address = admin.value.email_address
+      first_name    = admin.value.first_name
+      last_name     = admin.value.last_name
+      phone         = admin.value.phone
+    }
+  }
+
+  depends_on = [
+    azurerm_key_vault_access_policy.this,
+    azurerm_role_assignment.this,
+  ]
+}
+
 resource "azurerm_private_endpoint" "this" {
   for_each = var.private_endpoints
 
@@ -239,13 +270,15 @@ resource "azurerm_private_endpoint" "this" {
   location                      = coalesce(each.value.location, var.location)
   subnet_id                     = each.value.subnet_resource_id
   custom_network_interface_name = each.value.network_interface_name
+  edge_zone                     = each.value.edge_zone
   tags                          = coalesce(each.value.tags, var.tags)
 
   private_service_connection {
     name                           = coalesce(each.value.private_service_connection_name, "psc-${var.name}-${each.key}")
     private_connection_resource_id = azurerm_key_vault.this.id
     subresource_names              = ["vault"]
-    is_manual_connection           = false
+    is_manual_connection           = each.value.is_manual_connection
+    request_message                = each.value.is_manual_connection ? each.value.request_message : null
   }
 
   dynamic "private_dns_zone_group" {
@@ -279,6 +312,7 @@ resource "azurerm_monitor_diagnostic_setting" "this" {
   storage_account_id             = each.value.storage_account_resource_id
   eventhub_authorization_rule_id = each.value.event_hub_authorization_rule_resource_id
   eventhub_name                  = each.value.event_hub_name
+  partner_solution_id            = each.value.partner_solution_resource_id
 
   dynamic "enabled_log" {
     for_each = each.value.log_categories
@@ -322,6 +356,7 @@ resource "azurerm_management_lock" "this" {
     azurerm_key_vault_key.this,
     azurerm_key_vault_certificate.this,
     azurerm_key_vault_certificate_contacts.this,
+    azurerm_key_vault_certificate_issuer.this,
     azurerm_private_endpoint.this,
     azurerm_monitor_diagnostic_setting.this,
   ]

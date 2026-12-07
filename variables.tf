@@ -219,6 +219,14 @@ variable "secret_values" {
   ephemeral   = true
 }
 
+variable "secret_values_in_state" {
+  description = "Values of `secrets` that Terraform keeps in the state, by the same keys, so it can detect and revert changes made outside Terraform. Prefer `secret_values`, which keeps values out of the state; a key here takes precedence over `secret_values`."
+  type        = map(string)
+  default     = {}
+  nullable    = false
+  sensitive   = true
+}
+
 variable "keys" {
   description = <<-EOT
     Keys created in the vault, keyed by any name that stays stable:
@@ -366,6 +374,43 @@ variable "certificate_contacts" {
   nullable = false
 }
 
+variable "certificate_issuers" {
+  description = <<-EOT
+    Third-party certificate authorities that `certificates` can name as `issuer`, keyed by any name that stays stable:
+    - `provider_name`: `DigiCert`, `GlobalSign`, `OneCertV2-PrivateCA`, `OneCertV2-PublicCA` or `SslAdminV2`.
+    - `name`: issuer name used in certificate policies; defaults to the key.
+    - `account_id` and `org_id` at the certificate authority; the password goes in `certificate_issuer_passwords`.
+    - `admins`: contacts at your organization, with `email_address` and optionally `first_name`, `last_name` and `phone`.
+  EOT
+  type = map(object({
+    provider_name = string
+    name          = optional(string)
+    account_id    = optional(string)
+    org_id        = optional(string)
+    admins = optional(list(object({
+      email_address = string
+      first_name    = optional(string)
+      last_name     = optional(string)
+      phone         = optional(string)
+    })), [])
+  }))
+  default  = {}
+  nullable = false
+
+  validation {
+    condition     = alltrue([for issuer in values(var.certificate_issuers) : contains(["DigiCert", "GlobalSign", "OneCertV2-PrivateCA", "OneCertV2-PublicCA", "SslAdminV2"], issuer.provider_name)])
+    error_message = "A certificate issuer provider_name must be DigiCert, GlobalSign, OneCertV2-PrivateCA, OneCertV2-PublicCA or SslAdminV2."
+  }
+}
+
+variable "certificate_issuer_passwords" {
+  description = "Account passwords at the certificate authorities, by the keys of `certificate_issuers`. The provider keeps them in the Terraform state."
+  type        = map(string)
+  default     = {}
+  nullable    = false
+  sensitive   = true
+}
+
 variable "private_endpoints" {
   description = <<-EOT
     Private endpoints of the vault, keyed by any name that stays stable:
@@ -373,6 +418,8 @@ variable "private_endpoints" {
     - `private_dns_zone_resource_ids`: IDs of `privatelink.vaultcore.azure.net` zones to register the endpoint in.
     - `name`, `private_service_connection_name`, `network_interface_name`, `private_dns_zone_group_name`: default to names derived from the vault.
     - `ip_configurations`: static private IP addresses, by name.
+    - `is_manual_connection`: request approval from the vault owner instead of connecting at once, with `request_message`; for vaults in other subscriptions or tenants.
+    - `edge_zone`: Azure Extended Zone of the endpoint.
     - `location`, `resource_group_name`, `tags`: default to the vault's.
   EOT
   type = map(object({
@@ -382,6 +429,9 @@ variable "private_endpoints" {
     name                            = optional(string)
     private_service_connection_name = optional(string)
     network_interface_name          = optional(string)
+    is_manual_connection            = optional(bool, false)
+    request_message                 = optional(string)
+    edge_zone                       = optional(string)
     location                        = optional(string)
     resource_group_name             = optional(string)
     tags                            = optional(map(string))
@@ -398,7 +448,7 @@ variable "diagnostic_settings" {
   description = <<-EOT
     Diagnostic settings of the vault, keyed by any name that stays stable. The audit log records every access to secrets, keys and certificates:
     - `name`: setting name; defaults to `diag-<key>`.
-    - `workspace_resource_id`, `storage_account_resource_id`, `event_hub_authorization_rule_resource_id`, `event_hub_name`: destinations; set at least one.
+    - `workspace_resource_id`, `storage_account_resource_id`, `event_hub_authorization_rule_resource_id`, `event_hub_name`, `partner_solution_resource_id`: destinations; set at least one.
     - `log_categories`: log categories such as `AuditEvent`; when empty, `log_groups` is used.
     - `log_groups`: log category groups; defaults to `allLogs`.
     - `metric_categories`: defaults to `AllMetrics`.
@@ -410,6 +460,7 @@ variable "diagnostic_settings" {
     storage_account_resource_id              = optional(string)
     event_hub_authorization_rule_resource_id = optional(string)
     event_hub_name                           = optional(string)
+    partner_solution_resource_id             = optional(string)
     log_categories                           = optional(set(string), [])
     log_groups                               = optional(set(string), ["allLogs"])
     metric_categories                        = optional(set(string), ["AllMetrics"])
@@ -421,9 +472,9 @@ variable "diagnostic_settings" {
   validation {
     condition = alltrue([
       for setting in values(var.diagnostic_settings) :
-      setting.workspace_resource_id != null || setting.storage_account_resource_id != null || setting.event_hub_authorization_rule_resource_id != null
+      setting.workspace_resource_id != null || setting.storage_account_resource_id != null || setting.event_hub_authorization_rule_resource_id != null || setting.partner_solution_resource_id != null
     ])
-    error_message = "A diagnostic setting needs a workspace, storage account or event hub destination."
+    error_message = "A diagnostic setting needs a workspace, storage account, event hub or partner solution destination."
   }
 }
 

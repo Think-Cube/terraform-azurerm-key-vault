@@ -200,6 +200,69 @@ run "private_endpoint_diagnostics_and_lock" {
   }
 }
 
+run "issuers_state_secrets_manual_endpoint_and_partner" {
+  command = plan
+
+  variables {
+    certificate_issuers = {
+      digicert = {
+        provider_name = "DigiCert"
+        account_id    = "1234567"
+        org_id        = "7654321"
+        admins        = [{ email_address = "pki@example.com", first_name = "PKI" }]
+      }
+    }
+    certificate_issuer_passwords = { digicert = "not-a-real-password" }
+    secrets = {
+      write-only = {}
+      in-state   = {}
+    }
+    secret_values          = { write-only = "not-a-real-secret" }
+    secret_values_in_state = { in-state = "not-a-real-secret" }
+    private_endpoints = {
+      cross-tenant = {
+        subnet_resource_id   = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-net/providers/Microsoft.Network/virtualNetworks/vnet/subnets/snet-pep"
+        is_manual_connection = true
+        request_message      = "Platform team access"
+        edge_zone            = "losangeles"
+      }
+    }
+    diagnostic_settings = {
+      partner = { partner_solution_resource_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-mon/providers/Microsoft.Datadog/monitors/dd-test" }
+    }
+  }
+
+  assert {
+    condition     = azurerm_key_vault_certificate_issuer.this["digicert"].name == "digicert" && azurerm_key_vault_certificate_issuer.this["digicert"].admin[0].email_address == "pki@example.com"
+    error_message = "A certificate issuer must be named after its key and keep its admins."
+  }
+
+  assert {
+    condition     = azurerm_key_vault_secret.this["write-only"].value_wo_version == 1 && azurerm_key_vault_secret.this["in-state"].value_wo_version == null
+    error_message = "Only secrets outside secret_values_in_state may be write-only."
+  }
+
+  assert {
+    condition     = azurerm_private_endpoint.this["cross-tenant"].private_service_connection[0].is_manual_connection && azurerm_private_endpoint.this["cross-tenant"].private_service_connection[0].request_message == "Platform team access" && azurerm_private_endpoint.this["cross-tenant"].edge_zone == "losangeles"
+    error_message = "The manual connection, request message and edge zone must be applied."
+  }
+
+  assert {
+    condition     = azurerm_monitor_diagnostic_setting.this["partner"].partner_solution_id != null
+    error_message = "A partner solution must be a valid destination."
+  }
+}
+
+run "rejects_invalid_certificate_issuer" {
+  command = plan
+
+  variables {
+    certificate_issuers = { letsencrypt = { provider_name = "LetsEncrypt" } }
+  }
+
+  expect_failures = [var.certificate_issuers]
+}
+
 run "rejects_access_policies_with_rbac" {
   command = plan
 
