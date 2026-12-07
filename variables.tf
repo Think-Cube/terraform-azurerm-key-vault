@@ -188,9 +188,9 @@ variable "role_assignments" {
 
 variable "secrets" {
   description = <<-EOT
-    Secrets created in the vault, keyed by any name that stays stable. The values come from `secret_values` and are never stored in the Terraform state:
+    Secrets created in the vault, keyed by any name that stays stable. Values from `secret_values` are write-only and never stored in the Terraform state; values from `secret_values_in_state` are:
     - `name`: secret name; defaults to the key.
-    - `value_version`: increase it to write a new value from `secret_values`.
+    - `value_version`: increase it to write a new value from `secret_values`; ignored for `secret_values_in_state`.
     - `content_type`, `expiration_date`, `not_before_date` (RFC 3339, such as `2027-01-01T00:00:00Z`), `tags`.
   EOT
   type = map(object({
