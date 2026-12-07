@@ -4,6 +4,10 @@ locals {
   tenant_id = coalesce(var.tenant_id, data.azurerm_client_config.current.tenant_id)
 }
 
+# prevent_destroy cannot depend on a variable, so it would stop every caller
+# from removing a vault. Purge protection, soft delete and the optional lock
+# protect the data instead.
+# tflint-ignore: azurerm_resources_missing_prevent_destroy
 resource "azurerm_key_vault" "this" {
   name                = var.name
   resource_group_name = var.resource_group_name
