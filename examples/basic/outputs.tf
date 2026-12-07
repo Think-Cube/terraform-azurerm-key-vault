@@ -1,4 +1,4 @@
-output "identity_id" {
-  description = "ID of the identity."
-  value       = module.identity.id
+output "vault_uri" {
+  description = "URI of the vault."
+  value       = module.key_vault.vault_uri
 }
