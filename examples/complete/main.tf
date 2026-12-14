@@ -27,7 +27,7 @@ module "resource_group" {
 }
 
 module "log_analytics_workspace" {
-  source = "git::https://github.com/Think-Cube/terraform-azurerm-log-analytics-workspace.git?ref=v1.0.0"
+  source = "git::https://github.com/Think-Cube/terraform-azurerm-log-analytics-workspace.git?ref=v1.1.0"
 
   name                = "log-app-prod-weu"
   resource_group_name = module.resource_group.name
